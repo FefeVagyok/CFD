@@ -12,6 +12,8 @@ Beállítások környezeti változóból jönnek (GitHub Secrets), nincsenek a k
   FX          nem köt.  1 USD = ? számlapénznem (USD-s számlán 1)
   SPREAD      nem köt.  spread ár egységben, alapból 1
   TICKER      nem köt.  alapból ^NDX (index); NQ=F a határidős termék
+  LEV         nem köt.  tőkeáttétel, pl. 200 (0,5% margin), alapból 20
+  MIN_MERET   nem köt.  az app legkisebb méretje, pl. 0.5
 
 Nem befektetési tanács és nem előrejelzés. A program nem kereskedik.
 """
@@ -118,11 +120,19 @@ def szoveg_keszit(a, nev):
     egyenleg = env_szam("EGYENLEG", None)
     fx = env_szam("FX", None)
     if egyenleg and fx:
+        lev = env_szam("LEV", 20.0)
+        min_meret = env_szam("MIN_MERET", 0.0)
         keret = egyenleg * env_szam("KOCKAZAT", 1.0) / 100
         egyseg = (tav + env_szam("SPREAD", 1.0)) * fx
         meret = round(math.floor(keret / egyseg / LEPES + 1e-9) * LEPES, 2)
-        s += (f", méret {meret}, kockázat {meret * egyseg:.2f}, "
-              f"margin {meret * a['ar'] * fx / LEV:.2f}")
+        if meret < min_meret:
+            kock_min = min_meret * egyseg
+            s += (f", a kért kockázat ({keret:.2f}) mellett a méret a minimum ({min_meret:g}) alatt marad. "
+                  f"A minimum méret kockázata {kock_min:.2f} ({kock_min / egyenleg * 100:.1f}%), "
+                  f"margin {min_meret * a['ar'] * fx / lev:.2f}")
+        else:
+            s += (f", méret {meret}, kockázat {meret * egyseg:.2f}, "
+                  f"margin {meret * a['ar'] * fx / lev:.2f}")
     else:
         s += " (méret nincs: add meg az EGYENLEG és FX beállítást)"
     return s + ". Belépés előtt nézd meg az árat az appban."
@@ -187,4 +197,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
-          
+  
